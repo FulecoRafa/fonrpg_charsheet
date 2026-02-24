@@ -1,10 +1,9 @@
-import 'dart:async';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/character.dart';
 import '../../providers/app_state.dart';
 import '../../utils/dice_roller.dart';
+import '../../widgets/dice_roll_modal.dart';
 
 class WeaponsTab extends StatelessWidget {
   const WeaponsTab({super.key});
@@ -164,9 +163,11 @@ class _WeaponCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                _DiceRollButton(
+                _RollButton(
                   notation: weapon.damageDice,
+                  weaponName: weapon.name,
                   accentColor: accentColor,
+                  isDark: isDark,
                 ),
               ],
             ),
@@ -177,79 +178,50 @@ class _WeaponCard extends StatelessWidget {
   }
 }
 
-// ─── Animated dice roll button ────────────────────────────────────────────────
+// ─── Roll button — opens the dice modal ──────────────────────────────────────
 
-class _DiceRollButton extends StatefulWidget {
+class _RollButton extends StatelessWidget {
   final String notation;
+  final String weaponName;
   final Color accentColor;
+  final bool isDark;
 
-  const _DiceRollButton({required this.notation, required this.accentColor});
-
-  @override
-  State<_DiceRollButton> createState() => _DiceRollButtonState();
-}
-
-class _DiceRollButtonState extends State<_DiceRollButton> {
-  int? _result;
-  bool _rolling = false;
-  Timer? _timer;
-
-  void _roll() {
-    if (_rolling) return;
-    setState(() {
-      _rolling = true;
-      _result = null;
-    });
-
-    int ticks = 0;
-    final rng = Random();
-    _timer = Timer.periodic(const Duration(milliseconds: 60), (t) {
-      setState(() => _result = rng.nextInt(20) + 1);
-      ticks++;
-      if (ticks >= 14) {
-        t.cancel();
-        setState(() {
-          _result = DiceRoller.roll(widget.notation);
-          _rolling = false;
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
+  const _RollButton({
+    required this.notation,
+    required this.weaponName,
+    required this.accentColor,
+    required this.isDark,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.accentColor;
     return InkWell(
-      onTap: _roll,
+      onTap: () => DiceRollModal.show(
+        context,
+        notation: notation,
+        sourceName: weaponName,
+        accentColor: accentColor,
+        isDark: isDark,
+      ),
       borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.15),
+          color: accentColor.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withValues(alpha: 0.45)),
+          border: Border.all(color: accentColor.withValues(alpha: 0.45)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('🎲', style: TextStyle(fontSize: 14)),
             const SizedBox(width: 6),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 80),
-              child: Text(
-                _result != null ? 'Roll: $_result' : 'Roll',
-                key: ValueKey(_result),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                ),
+            Text(
+              'Roll',
+              style: TextStyle(
+                fontSize: 12,
+                color: accentColor,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ],

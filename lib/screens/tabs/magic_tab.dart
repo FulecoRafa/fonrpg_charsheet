@@ -1,11 +1,10 @@
-import 'dart:async';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/character.dart';
 import '../../models/element_type.dart';
 import '../../providers/app_state.dart';
 import '../../utils/dice_roller.dart';
+import '../../widgets/dice_roll_modal.dart';
 
 class MagicTab extends StatelessWidget {
   const MagicTab({super.key});
@@ -161,9 +160,17 @@ class _SpellCard extends StatelessWidget {
                 ),
                 if (spell.damageDice != null) ...[
                   const SizedBox(width: 8),
-                  _DiceRollButton(
-                    notation: spell.damageDice!,
-                    accentColor: accentColor,
+                  _ActionButton(
+                    label: spell.damageDice!,
+                    icon: Icons.casino_outlined,
+                    color: Colors.orange,
+                    onTap: () => DiceRollModal.show(
+                      context,
+                      notation: spell.damageDice!,
+                      sourceName: spell.name,
+                      accentColor: accentColor,
+                      isDark: isDark,
+                    ),
                   ),
                 ],
               ],
@@ -253,90 +260,6 @@ class _ActionButton extends StatelessWidget {
             Text(label,
                 style: TextStyle(
                     fontSize: 12, color: color, fontWeight: FontWeight.bold)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Dice roll button + animated result ──────────────────────────────────────
-
-class _DiceRollButton extends StatefulWidget {
-  final String notation;
-  final Color accentColor;
-
-  const _DiceRollButton({required this.notation, required this.accentColor});
-
-  @override
-  State<_DiceRollButton> createState() => _DiceRollButtonState();
-}
-
-class _DiceRollButtonState extends State<_DiceRollButton> {
-  int? _result;
-  bool _rolling = false;
-  Timer? _timer;
-
-  void _roll() {
-    if (_rolling) return;
-    setState(() {
-      _rolling = true;
-      _result = null;
-    });
-
-    int ticks = 0;
-    final rng = Random();
-    _timer = Timer.periodic(const Duration(milliseconds: 60), (t) {
-      setState(() => _result = rng.nextInt(20) + 1);
-      ticks++;
-      if (ticks >= 14) {
-        t.cancel();
-        setState(() {
-          _result = DiceRoller.roll(widget.notation);
-          _rolling = false;
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: _roll,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: Colors.orange.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _rolling ? '🎲' : (_result != null ? '🎲' : '🎲'),
-              style: const TextStyle(fontSize: 14),
-            ),
-            const SizedBox(width: 5),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 80),
-              child: Text(
-                _result != null ? '$_result' : widget.notation,
-                key: ValueKey(_result),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.orange[700],
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
           ],
         ),
       ),

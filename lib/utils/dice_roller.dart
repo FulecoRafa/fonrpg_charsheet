@@ -1,34 +1,54 @@
 import 'dart:math';
 
-/// Parses dice notation like "2d6", "1d8+3", "3d4-1" and rolls the result.
+/// A single roll result broken down by individual die.
+class DiceResult {
+  final int count;
+  final int sides;
+  final int modifier;
+  final List<int> rolls; // individual results, length == count
+
+  const DiceResult({
+    required this.count,
+    required this.sides,
+    required this.modifier,
+    required this.rolls,
+  });
+
+  int get total => rolls.fold(0, (s, r) => s + r) + modifier;
+
+  String get notation {
+    final mod = modifier == 0
+        ? ''
+        : modifier > 0
+            ? '+$modifier'
+            : '$modifier';
+    return '${count}d$sides$mod';
+  }
+}
+
 class DiceRoller {
   static final _rng = Random();
+  static final _pattern =
+      RegExp(r'^(\d*)d(\d+)([+-]\d+)?$', caseSensitive: false);
 
-  // Regex: optional count, 'd', sides, optional modifier
-  static final _pattern = RegExp(r'^(\d*)d(\d+)([+-]\d+)?$', caseSensitive: false);
-
-  /// Returns the rolled total, or 0 if [notation] is invalid.
-  static int roll(String notation) {
+  /// Rolls [notation] and returns a [DiceResult] with individual die values.
+  static DiceResult rollDetailed(String notation) {
     final m = _pattern.firstMatch(notation.trim());
-    if (m == null) return 0;
-
-    final count = int.tryParse(m.group(1) ?? '1') ?? 1;
-    final sides = int.tryParse(m.group(2) ?? '1') ?? 1;
-    final mod = int.tryParse(m.group(3) ?? '0') ?? 0;
-
-    if (sides <= 0 || count <= 0) return 0;
-
-    int total = mod;
-    for (int i = 0; i < count; i++) {
-      total += _rng.nextInt(sides) + 1;
+    if (m == null) {
+      return const DiceResult(count: 1, sides: 6, modifier: 0, rolls: [1]);
     }
-    return total;
+    final count = int.tryParse(m.group(1) ?? '1') ?? 1;
+    final sides = int.tryParse(m.group(2) ?? '6') ?? 6;
+    final modifier = int.tryParse(m.group(3) ?? '0') ?? 0;
+
+    final rolls = [
+      for (int i = 0; i < count.clamp(1, 20); i++) _rng.nextInt(sides) + 1
+    ];
+    return DiceResult(count: count, sides: sides, modifier: modifier, rolls: rolls);
   }
 
-  /// Returns a human-readable label for [notation], e.g. "2d6+3".
-  static bool isValid(String notation) =>
-      _pattern.hasMatch(notation.trim());
+  /// Rolls [notation] and returns only the total (kept for backwards compat).
+  static int roll(String notation) => rollDetailed(notation).total;
 
-  /// Rolls a single die with [sides] sides.
-  static int rollSingle(int sides) => _rng.nextInt(sides) + 1;
+  static bool isValid(String notation) => _pattern.hasMatch(notation.trim());
 }
